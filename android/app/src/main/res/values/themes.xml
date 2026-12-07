@@ -8,5 +8,21 @@
         <item name="colorOnSurface">#171D1B</item>
         <item name="colorSurfaceVariant">#DAE5E1</item>
         <item name="colorOnSurfaceVariant">#3F4946</item>
+        <item name="colorSecondary">#4A635F</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSecondaryContainer">#CCE8E2</item>
+        <item name="colorOnSecondaryContainer">#051F1C</item>
+        <item name="colorTertiary">#456179</item>
+        <item name="colorOnTertiary">#FFFFFF</item>
+        <item name="colorTertiaryContainer">#CCE5FF</item>
+        <item name="colorOnTertiaryContainer">#001E31</item>
+        <item name="android:colorBackground">#F5FBF8</item>
+        <item name="colorOutline">#6F7976</item>
+        <item name="colorOutlineVariant">#BEC9C5</item>
+        <item name="colorSurfaceContainerLowest">#FFFFFF</item>
+        <item name="colorSurfaceContainerLow">#EFF5F2</item>
+        <item name="colorSurfaceContainer">#E9EFEC</item>
+        <item name="colorSurfaceContainerHigh">#E3EAE7</item>
+        <item name="colorSurfaceContainerHighest">#DDE4E1</item>
     </style>
 </resources>

@@ -1,11 +1,11 @@
 package com.myanglish.keyboard
 
 import android.app.Application
-import com.google.android.material.color.DynamicColors
 
 class MyanglishApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        DynamicColors.applyToActivitiesIfAvailable(this)
+        // No DynamicColors here: the Settings page keeps the brand Teal theme so it matches the logo.
+        // The keyboard's "System" theme still applies Material You itself in MyanglishImeService.
     }
 }

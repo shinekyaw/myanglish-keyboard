@@ -7,10 +7,12 @@ import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
 import android.util.TypedValue
+import android.view.ContextThemeWrapper
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.myanglish.keyboard.R
 import com.myanglish.keyboard.databinding.ActivitySettingsBinding
@@ -88,8 +90,13 @@ class SettingsActivity : AppCompatActivity() {
         themeCards.clear()
         val selected = prefs.themeId
         val borders = prefs.showKeyBorders
+        // Preview "System" with the same Material You context the keyboard itself uses
+        // (MyanglishImeService), not this page's fixed brand theme.
+        val keyboardContext = DynamicColors.wrapContextIfAvailable(
+            ContextThemeWrapper(this, R.style.Theme_MyanglishKeyboard),
+        )
         for (id in KeyboardThemeId.entries) {
-            val palette = KeyboardPalette.resolve(this, id, borders)
+            val palette = KeyboardPalette.resolve(keyboardContext, id, borders)
             val card = ThemeSwatchCard(
                 context = this,
                 themeId = id,
