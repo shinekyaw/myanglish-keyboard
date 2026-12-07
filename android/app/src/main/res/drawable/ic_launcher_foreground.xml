@@ -4,11 +4,13 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Minimal stylized keyboard badge -->
-    <path
-        android:fillColor="#9CF2E4"
-        android:pathData="M24,34 L84,34 C87.3,34 90,36.7 90,40 L90,68 C90,71.3 87.3,74 84,74 L24,74 C20.7,74 18,71.3 18,68 L18,40 C18,36.7 20.7,34 24,34 Z" />
-    <path
-        android:fillColor="#003731"
-        android:pathData="M26,42h8v7h-8zM38,42h8v7h-8zM50,42h8v7h-8zM62,42h8v7h-8zM74,42h8v7h-8zM30,52h8v7h-8zM42,52h8v7h-8zM54,52h8v7h-8zM66,52h12v7h-12zM36,62h36v6h-36z" />
+    <group
+        android:scaleX="0.25"
+        android:scaleY="0.25"
+        android:translateX="22"
+        android:translateY="22">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M24.00,189.00 A19.26,19.26 0 1 1 62.52,189.00 A19.26,19.26 0 1 1 24.00,189.00 Z M24.00,93.99 H62.52 V189.00 H24.00 Z M24.00,93.99 A61.63,61.63 0 0 1 147.26,93.99 L108.74,93.99 A23.11,23.11 0 0 0 62.52,93.99 Z M108.74,93.99 H147.26 V189.00 H108.74 Z M108.74,189.00 A19.26,19.26 0 1 1 147.26,189.00 A19.26,19.26 0 1 1 108.74,189.00 Z M108.74,93.99 A61.63,61.63 0 0 1 232.00,93.99 L193.48,93.99 A23.11,23.11 0 0 0 147.26,93.99 Z M193.48,93.99 H232.00 V163.32 H193.48 Z M126.72,163.32 A52.64,52.64 0 1 1 232.00,163.32 A52.64,52.64 0 1 1 126.72,163.32 Z M165.23,163.32 A14.12,14.12 0 1 0 193.48,163.32 A14.12,14.12 0 1 0 165.23,163.32 Z" />
+    </group>
 </vector>

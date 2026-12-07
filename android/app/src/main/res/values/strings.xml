@@ -12,7 +12,7 @@
     <string name="status_selected">Active default keyboard</string>
     <string name="status_not_selected">Not selected yet</string>
 
-    <string name="test_box_hint">Try typing here: nay kaung lar, pbi, bello, coffee thauk mal</string>
+    <string name="test_box_hint">Try typing here (nay kaung lar)</string>
 
     <string name="themes_section_title">Keyboard Theme</string>
     <string name="pref_key_borders">Show Key Borders</string>

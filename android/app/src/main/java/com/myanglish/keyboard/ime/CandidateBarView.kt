@@ -25,6 +25,7 @@ class CandidateBarView @JvmOverloads constructor(
     var onEmojiClick: (() -> Unit)? = null
     var onSettingsClick: (() -> Unit)? = null
 
+    private val brandIcon: ImageView
     private val scrollView: HorizontalScrollView
     private val stripContainer: LinearLayout
     private val actionButtonsRow: LinearLayout
@@ -41,6 +42,16 @@ class CandidateBarView @JvmOverloads constructor(
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(6), dp(4), dp(6), dp(4))
+
+        brandIcon = ImageView(context).apply {
+            setImageResource(R.drawable.ic_brand_symbol)
+            setColorFilter(palette.accent)
+            contentDescription = context.getString(R.string.app_name)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(4), dp(7), dp(6), dp(7))
+            layoutParams = LayoutParams(dp(32), LayoutParams.MATCH_PARENT)
+            setOnClickListener { onSettingsClick?.invoke() }
+        }
 
         scrollView = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
@@ -65,6 +76,7 @@ class CandidateBarView @JvmOverloads constructor(
         actionButtonsRow.addView(emojiBtn)
         actionButtonsRow.addView(settingsBtn)
 
+        addView(brandIcon)
         addView(scrollView)
         addView(actionButtonsRow)
         applyPalette(palette)
@@ -83,6 +95,7 @@ class CandidateBarView @JvmOverloads constructor(
 
     private fun applyPalette(p: KeyboardPalette) {
         setBackgroundColor(p.surface)
+        brandIcon.setColorFilter(p.accent)
         themeBtn.setColorFilter(p.hint)
         emojiBtn.setColorFilter(p.hint)
         settingsBtn.setColorFilter(p.hint)
