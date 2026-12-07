@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.MyanglishKeyboard" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#006A60</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#9CF2E4</item>
+        <item name="colorOnPrimaryContainer">#00201C</item>
+        <item name="colorSurface">#F5FBF8</item>
+        <item name="colorOnSurface">#171D1B</item>
+        <item name="colorSurfaceVariant">#DAE5E1</item>
+        <item name="colorOnSurfaceVariant">#3F4946</item>
+    </style>
+</resources>
