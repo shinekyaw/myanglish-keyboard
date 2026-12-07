@@ -49,24 +49,34 @@ class MyanglishSessionTest {
     private class FakeTarget : TextTarget {
         val committed = StringBuilder()
         var composing: String = ""
+        var selectionRange: IntRange? = null
 
         override fun getTextBeforeCursor(n: Int): String {
-            val full = committed.toString()
-            return if (full.length <= n) full else full.substring(full.length - n)
+            val end = selectionRange?.first ?: committed.length
+            val start = (end - n).coerceAtLeast(0)
+            return committed.substring(start, end)
         }
 
         override fun setComposingText(text: String) {
+            selectionRange = null
             composing = text
         }
 
         override fun commitText(text: String) {
             composing = ""
-            committed.append(text)
+            val range = selectionRange
+            if (range != null) {
+                committed.replace(range.first, range.last + 1, text)
+                selectionRange = null
+            } else {
+                committed.append(text)
+            }
         }
 
         override fun deleteSurroundingText(beforeLength: Int, afterLength: Int) {
-            val start = (committed.length - beforeLength).coerceAtLeast(0)
-            committed.delete(start, committed.length)
+            val end = selectionRange?.first ?: committed.length
+            val start = (end - beforeLength).coerceAtLeast(0)
+            committed.delete(start, end)
         }
 
         override fun finishComposingText() {
@@ -76,6 +86,14 @@ class MyanglishSessionTest {
 
         override fun sendEnterAction() {
             committed.append("\n")
+        }
+
+        override fun hasSelection(): Boolean = selectionRange != null
+
+        override fun deleteSelection() {
+            val range = selectionRange ?: return
+            committed.delete(range.first, range.last + 1)
+            selectionRange = null
         }
     }
 
@@ -169,5 +187,50 @@ class MyanglishSessionTest {
         session.handleEnter(target)
         assertEquals("coffee", target.committed.toString())
         assertEquals(1, enterCount)
+    }
+
+    @Test
+    fun backspaceDeletesWholeMultiCodePointEmojiSequences() {
+        val engine = FakeEngine()
+        val session = MyanglishSession(engine, {}, {}, {})
+        session.setMode(InputMode.ENGLISH, null)
+        val target = FakeTarget()
+
+        val sequences = listOf(
+            "hi 🇲🇲",
+            "ok 👍🏽",
+            "yo ✌️",
+            "yo ✌🏻",
+            "fire ❤️‍🔥",
+            "fam 👨‍👩‍👧‍👦",
+            "one 1️⃣",
+        )
+        for (sample in sequences) {
+            target.committed.clear()
+            target.committed.append(sample)
+            val prefixBeforeSpace = sample.substringBeforeLast(' ') + " "
+            session.handleBackspace(target)
+            assertEquals("Failed to delete last emoji cleanly for [$sample]", prefixBeforeSpace, target.committed.toString())
+        }
+    }
+
+    @Test
+    fun backspaceDeletesSelectedTextAcrossAllModes() {
+        val engine = FakeEngine()
+        for (mode in InputMode.entries) {
+            val session = MyanglishSession(engine, {}, {}, {})
+            session.setMode(mode, null)
+            val target = FakeTarget().apply {
+                committed.append("hello world")
+                selectionRange = 6..10 // "world" selected
+            }
+            session.handleBackspace(target)
+            assertEquals("Failed selection delete in $mode", "hello ", target.committed.toString())
+
+            // Full select-all from index 0 (where getTextBeforeCursor is empty) also deletes cleanly
+            target.selectionRange = 0 until target.committed.length
+            session.handleBackspace(target)
+            assertEquals("Failed full-selection delete in $mode", "", target.committed.toString())
+        }
     }
 }

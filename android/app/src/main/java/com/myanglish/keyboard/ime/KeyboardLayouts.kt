@@ -35,6 +35,7 @@ enum class KeyboardLayer {
     SYMBOLS_1,
     SYMBOLS_2,
     EMOJI,
+    EMOJI_SEARCH,
     THEME,
 }
 
@@ -130,6 +131,7 @@ object KeyboardLayouts {
                 label = ",",
                 hint = if (mode == InputMode.MYANGLISH) "၊" else null,
                 longPressOptions = commaLongPress,
+                longPressOpensEmoji = true,
                 weight = 0.95f,
             ),
             KeySpec(modeBtnLabel, action = KeyAction.MODE_SWITCH, weight = 1.05f, isFunctional = true),
@@ -250,7 +252,7 @@ object KeyboardLayouts {
         burmeseDigitsInSymbols: Boolean,
     ): List<List<KeySpec>> {
         return when (layer) {
-            KeyboardLayer.ALPHA -> {
+            KeyboardLayer.ALPHA, KeyboardLayer.EMOJI_SEARCH -> {
                 when (mode) {
                     InputMode.MYANGLISH, InputMode.ENGLISH -> listOf(
                         numberRow(burmesePrimary = false),

@@ -24,6 +24,9 @@ class CandidateBarView @JvmOverloads constructor(
     var onThemeClick: (() -> Unit)? = null
     var onEmojiClick: (() -> Unit)? = null
     var onSettingsClick: (() -> Unit)? = null
+    var onEmojiSearchCloseClick: (() -> Unit)? = null
+    var onEmojiSearchClearClick: (() -> Unit)? = null
+    var onEmojiSearchPick: ((String) -> Unit)? = null
 
     private val brandIcon: ImageView
     private val scrollView: HorizontalScrollView
@@ -36,6 +39,9 @@ class CandidateBarView @JvmOverloads constructor(
     private var activeMode: InputMode = InputMode.MYANGLISH
     private var panelOpen: Boolean = false
     private var currentCandidates: List<Candidate> = emptyList()
+    private var emojiSearchActive: Boolean = false
+    private var emojiSearchQuery: String = ""
+    private var emojiSearchResults: List<Pair<EmojiItem, String>> = emptyList()
     private var palette: KeyboardPalette = KeyboardPalette.resolve(context, KeyboardThemeId.SYSTEM, true)
 
     init {
@@ -50,7 +56,13 @@ class CandidateBarView @JvmOverloads constructor(
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(4), dp(7), dp(6), dp(7))
             layoutParams = LayoutParams(dp(32), LayoutParams.MATCH_PARENT)
-            setOnClickListener { onSettingsClick?.invoke() }
+            setOnClickListener {
+                if (emojiSearchActive) {
+                    onEmojiSearchCloseClick?.invoke()
+                } else {
+                    onSettingsClick?.invoke()
+                }
+            }
         }
 
         scrollView = HorizontalScrollView(context).apply {
@@ -86,30 +98,87 @@ class CandidateBarView @JvmOverloads constructor(
     fun setPalette(newPalette: KeyboardPalette) {
         palette = newPalette
         applyPalette(newPalette)
-        if (currentCandidates.isEmpty()) {
-            renderIdleToolbar()
-        } else {
-            renderCandidates(currentCandidates)
-        }
+        renderCurrentState()
     }
 
     private fun applyPalette(p: KeyboardPalette) {
         setBackgroundColor(p.surface)
-        brandIcon.setColorFilter(p.accent)
+        brandIcon.setColorFilter(if (emojiSearchActive) p.text else p.accent)
         themeBtn.setColorFilter(p.hint)
-        emojiBtn.setColorFilter(p.hint)
+        emojiBtn.setColorFilter(if (emojiSearchActive) p.accent else p.hint)
         settingsBtn.setColorFilter(p.hint)
     }
 
     fun setState(mode: InputMode, isPanelOpen: Boolean, candidates: List<Candidate>) {
+        emojiSearchActive = false
         activeMode = mode
         panelOpen = isPanelOpen
         currentCandidates = candidates
-        if (candidates.isEmpty()) {
-            renderIdleToolbar()
+        updateLeftBrandButton()
+        renderCurrentState()
+    }
+
+    fun setEmojiSearchState(query: String, results: List<Pair<EmojiItem, String>>) {
+        emojiSearchActive = true
+        emojiSearchQuery = query
+        emojiSearchResults = results
+        updateLeftBrandButton()
+        applyPalette(palette)
+        renderCurrentState()
+    }
+
+    private fun updateLeftBrandButton() {
+        if (emojiSearchActive) {
+            brandIcon.setImageResource(R.drawable.ic_key_arrow_left)
+            brandIcon.contentDescription = "Back to emoji picker"
         } else {
-            renderCandidates(candidates)
+            brandIcon.setImageResource(R.drawable.ic_brand_symbol)
+            brandIcon.contentDescription = context.getString(R.string.app_name)
         }
+    }
+
+    private fun renderCurrentState() {
+        when {
+            emojiSearchActive -> renderEmojiSearch()
+            currentCandidates.isEmpty() -> renderIdleToolbar()
+            else -> renderCandidates(currentCandidates)
+        }
+    }
+
+    private fun renderEmojiSearch() {
+        stripContainer.removeAllViews()
+        val label = if (emojiSearchQuery.isEmpty()) "🔍 Search…" else "🔍 $emojiSearchQuery ×"
+        val queryPill = makePill(text = label, highlighted = emojiSearchQuery.isNotEmpty()) {
+            if (emojiSearchQuery.isNotEmpty()) {
+                onEmojiSearchClearClick?.invoke()
+            }
+        }
+        stripContainer.addView(queryPill)
+
+        if (emojiSearchResults.isEmpty() && emojiSearchQuery.isNotEmpty()) {
+            val emptyHint = makePill(text = "No match", highlighted = false) {}
+            stripContainer.addView(emptyHint)
+        } else {
+            for ((item, emoji) in emojiSearchResults) {
+                val chip = TextView(context).apply {
+                    text = emoji
+                    contentDescription = item.name
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(2), dp(8), dp(2))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(12).toFloat()
+                        setColor(palette.pillBg)
+                    }
+                    layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                        marginEnd = dp(5)
+                    }
+                    setOnClickListener { onEmojiSearchPick?.invoke(emoji) }
+                }
+                stripContainer.addView(chip)
+            }
+        }
+        scrollView.scrollTo(0, 0)
     }
 
     private fun renderIdleToolbar() {

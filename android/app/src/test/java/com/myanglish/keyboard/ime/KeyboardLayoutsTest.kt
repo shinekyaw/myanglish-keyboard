@@ -68,4 +68,13 @@ class KeyboardLayoutsTest {
         assertEquals("◌ုံ", row1[3].label)
         assertEquals("ုံ", row1[3].output)
     }
+
+    @Test
+    fun commaKeyExposesLongPressEmojiAcrossAllModes() {
+        for (mode in InputMode.entries) {
+            val rows = KeyboardLayouts.buildRows(mode, KeyboardLayer.ALPHA, burmeseDigitsInSymbols = false)
+            val bottom = rows.last()
+            assertTrue("Expected comma/punctuation emoji long press in $mode", bottom.any { it.longPressOpensEmoji })
+        }
+    }
 }

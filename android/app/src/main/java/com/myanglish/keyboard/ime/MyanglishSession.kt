@@ -11,6 +11,8 @@ interface TextTarget {
     fun deleteSurroundingText(beforeLength: Int, afterLength: Int)
     fun finishComposingText()
     fun sendEnterAction()
+    fun hasSelection(): Boolean = false
+    fun deleteSelection() {}
 }
 
 data class UndoCommitRecord(
@@ -132,6 +134,15 @@ class MyanglishSession(
     }
 
     fun handleBackspace(target: TextTarget) {
+        if (target.hasSelection()) {
+            clearComposingOnly()
+            lastUndoRecord = null
+            lastContextWord = ""
+            performEdit { target.deleteSelection() }
+            refreshCandidates()
+            return
+        }
+
         if (mode == InputMode.MYANGLISH) {
             if (composingLatin.isNotEmpty()) {
                 lastUndoRecord = null
@@ -176,10 +187,10 @@ class MyanglishSession(
             return
         }
 
-        val before = target.getTextBeforeCursor(4)
+        val before = target.getTextBeforeCursor(32)
         if (before.isNotEmpty()) {
-            val codePointCount = Character.charCount(Character.codePointBefore(before, before.length))
-            performEdit { target.deleteSurroundingText(codePointCount, 0) }
+            val clusterLen = GraphemeUtils.lastClusterLength(before)
+            performEdit { target.deleteSurroundingText(clusterLen, 0) }
         }
     }
 

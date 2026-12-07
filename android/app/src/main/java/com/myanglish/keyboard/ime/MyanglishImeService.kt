@@ -39,32 +39,68 @@ class MyanglishImeService : InputMethodService() {
     private var latestCandidates: List<Candidate> = emptyList()
     private var enterActionKind: EnterActionKind = EnterActionKind.RETURN
     private var lastOwnEditUptimeMs: Long = 0L
+    private var emojiSearchQuery: String = ""
+    private var emojiSearchUseMyanmar: Boolean = false
+    private var emojiSearchShifted: Boolean = false
+    private var trackedSelStart: Int = -1
+    private var trackedSelEnd: Int = -1
 
     private val textTarget = object : TextTarget {
         private val ic: InputConnection?
             get() = currentInputConnection
+
+        private fun collapseTrackedSelection() {
+            val pos = minOf(trackedSelStart, trackedSelEnd)
+            if (pos >= 0) {
+                trackedSelStart = pos
+                trackedSelEnd = pos
+            } else {
+                trackedSelStart = -1
+                trackedSelEnd = -1
+            }
+        }
 
         override fun getTextBeforeCursor(n: Int): String =
             ic?.getTextBeforeCursor(n, 0)?.toString().orEmpty()
 
         override fun setComposingText(text: String) {
             lastOwnEditUptimeMs = SystemClock.uptimeMillis()
+            collapseTrackedSelection()
             ic?.setComposingText(text, 1)
         }
 
         override fun commitText(text: String) {
             lastOwnEditUptimeMs = SystemClock.uptimeMillis()
+            collapseTrackedSelection()
             ic?.commitText(text, 1)
         }
 
         override fun deleteSurroundingText(beforeLength: Int, afterLength: Int) {
             lastOwnEditUptimeMs = SystemClock.uptimeMillis()
+            collapseTrackedSelection()
             ic?.deleteSurroundingText(beforeLength, afterLength)
         }
 
         override fun finishComposingText() {
             lastOwnEditUptimeMs = SystemClock.uptimeMillis()
+            collapseTrackedSelection()
             ic?.finishComposingText()
+        }
+
+        override fun hasSelection(): Boolean {
+            if (!ic?.getSelectedText(0).isNullOrEmpty()) return true
+            return trackedSelStart >= 0 && trackedSelEnd >= 0 && trackedSelStart != trackedSelEnd
+        }
+
+        override fun deleteSelection() {
+            lastOwnEditUptimeMs = SystemClock.uptimeMillis()
+            val hasSelectedText = !ic?.getSelectedText(0).isNullOrEmpty()
+            collapseTrackedSelection()
+            if (hasSelectedText) {
+                ic?.commitText("", 1)
+            } else {
+                sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            }
         }
 
         override fun sendEnterAction() {
@@ -135,12 +171,14 @@ class MyanglishImeService : InputMethodService() {
             }
             onModeChipClick = { mode ->
                 triggerFeedback()
+                emojiSearchQuery = ""
                 currentLayer = KeyboardLayer.ALPHA
                 session.setMode(mode, textTarget)
                 refreshKeyboardUi()
             }
             onThemeClick = {
                 triggerFeedback()
+                emojiSearchQuery = ""
                 currentLayer = if (currentLayer == KeyboardLayer.THEME) {
                     KeyboardLayer.ALPHA
                 } else {
@@ -150,12 +188,29 @@ class MyanglishImeService : InputMethodService() {
             }
             onEmojiClick = {
                 triggerFeedback()
+                emojiSearchQuery = ""
                 currentLayer = if (currentLayer == KeyboardLayer.EMOJI) {
                     KeyboardLayer.ALPHA
                 } else {
                     KeyboardLayer.EMOJI
                 }
                 refreshKeyboardUi()
+            }
+            onEmojiSearchCloseClick = {
+                triggerFeedback()
+                emojiSearchQuery = ""
+                currentLayer = KeyboardLayer.EMOJI
+                refreshKeyboardUi()
+            }
+            onEmojiSearchClearClick = {
+                triggerFeedback()
+                emojiSearchQuery = ""
+                refreshKeyboardUi()
+            }
+            onEmojiSearchPick = { em ->
+                triggerFeedback()
+                session.commitEmoji(em, textTarget)
+                emojiPicker?.recordSelectionFromOutside(em)
             }
             onSettingsClick = {
                 triggerFeedback()
@@ -177,16 +232,21 @@ class MyanglishImeService : InputMethodService() {
 
         val emoji = EmojiPickerView(dynamicContext).apply {
             visibility = View.GONE
+            onFeedback = { triggerFeedback() }
             onEmojiSelected = { em ->
-                triggerFeedback()
                 session.commitEmoji(em, textTarget)
             }
             onBackspaceClick = {
-                triggerFeedback()
                 session.handleBackspace(textTarget)
             }
+            onSearchClick = {
+                emojiSearchQuery = ""
+                emojiSearchUseMyanmar = false
+                emojiSearchShifted = false
+                currentLayer = KeyboardLayer.EMOJI_SEARCH
+                refreshKeyboardUi()
+            }
             onCloseClick = {
-                triggerFeedback()
                 currentLayer = KeyboardLayer.ALPHA
                 refreshKeyboardUi()
             }
@@ -228,6 +288,8 @@ class MyanglishImeService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        trackedSelStart = attribute?.initialSelStart ?: -1
+        trackedSelEnd = attribute?.initialSelEnd ?: -1
         enterActionKind = resolveEnterActionKind(attribute)
         val caps = attribute?.let {
             (it.inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0 ||
@@ -238,10 +300,13 @@ class MyanglishImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        trackedSelStart = info?.initialSelStart ?: -1
+        trackedSelEnd = info?.initialSelEnd ?: -1
         dynamicThemeContext = DynamicColors.wrapContextIfAvailable(
             ContextThemeWrapper(this, R.style.Theme_MyanglishKeyboard),
         )
         enterActionKind = resolveEnterActionKind(info)
+        emojiSearchQuery = ""
         currentLayer = KeyboardLayer.ALPHA
         refreshKeyboardUi()
     }
@@ -255,6 +320,8 @@ class MyanglishImeService : InputMethodService() {
         candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        trackedSelStart = newSelStart
+        trackedSelEnd = newSelEnd
         if (newSelStart == oldSelStart && newSelEnd == oldSelEnd) return
 
         // Ignore async selection echoes caused by our own composing/commit edits.
@@ -277,10 +344,16 @@ class MyanglishImeService : InputMethodService() {
 
     override fun onFinishInput() {
         super.onFinishInput()
+        trackedSelStart = -1
+        trackedSelEnd = -1
         session.onCursorMovedOutsideOurEdit()
     }
 
     private fun handleKey(spec: KeySpec, output: String) {
+        if (currentLayer == KeyboardLayer.EMOJI_SEARCH) {
+            handleEmojiSearchKey(spec, output)
+            return
+        }
         when (spec.action) {
             KeyAction.CHAR -> session.handleCharacter(output, textTarget)
             KeyAction.SHIFT -> session.toggleShift()
@@ -332,20 +405,51 @@ class MyanglishImeService : InputMethodService() {
         emojiPicker?.setPalette(palette)
 
         val isEmoji = currentLayer == KeyboardLayer.EMOJI
+        val isEmojiSearch = currentLayer == KeyboardLayer.EMOJI_SEARCH
         val isTheme = currentLayer == KeyboardLayer.THEME
-        candidateBar?.setState(session.mode, isEmoji || isTheme, latestCandidates)
+        if (isEmojiSearch) {
+            val catalog = emojiPicker?.getSupportedCatalog().orEmpty()
+            val matches = if (emojiSearchQuery.isBlank()) {
+                catalog.take(18)
+            } else {
+                EmojiCatalog.search(catalog, emojiSearchQuery)
+            }
+            val resolved = emojiPicker?.getResolvedDisplayList(matches).orEmpty()
+            candidateBar?.setEmojiSearchState(emojiSearchQuery, resolved)
+        } else {
+            candidateBar?.setState(session.mode, isEmoji || isTheme, latestCandidates)
+        }
 
         when {
             isEmoji -> {
                 keyboardView?.visibility = View.GONE
                 themePicker?.visibility = View.GONE
                 emojiPicker?.visibility = View.VISIBLE
+                emojiPicker?.onShown()
             }
             isTheme -> {
                 keyboardView?.visibility = View.GONE
                 emojiPicker?.visibility = View.GONE
                 themePicker?.visibility = View.VISIBLE
                 themePicker?.bind(ctx, prefs.themeId, prefs.showKeyBorders, palette)
+            }
+            isEmojiSearch -> {
+                emojiPicker?.visibility = View.GONE
+                themePicker?.visibility = View.GONE
+                keyboardView?.visibility = View.VISIBLE
+                val searchMode = if (emojiSearchUseMyanmar) InputMode.MYANMAR_DIRECT else InputMode.ENGLISH
+                val rows = KeyboardLayouts.buildRows(
+                    mode = searchMode,
+                    layer = KeyboardLayer.ALPHA,
+                    burmeseDigitsInSymbols = prefs.burmeseDigitsInSymbols,
+                )
+                keyboardView?.setKeyboardState(
+                    mode = searchMode,
+                    newRows = rows,
+                    isShifted = emojiSearchShifted,
+                    isCapsLock = false,
+                    enterAction = EnterActionKind.DONE,
+                )
             }
             else -> {
                 emojiPicker?.visibility = View.GONE
@@ -363,6 +467,50 @@ class MyanglishImeService : InputMethodService() {
                     isCapsLock = session.capsLock,
                     enterAction = enterActionKind,
                 )
+            }
+        }
+    }
+
+    private fun handleEmojiSearchKey(spec: KeySpec, output: String) {
+        when (spec.action) {
+            KeyAction.CHAR -> {
+                emojiSearchQuery += output.lowercase()
+                emojiSearchShifted = false
+                refreshKeyboardUi()
+            }
+            KeyAction.SPACE -> {
+                emojiSearchQuery += " "
+                refreshKeyboardUi()
+            }
+            KeyAction.BACKSPACE -> {
+                if (emojiSearchQuery.isNotEmpty()) {
+                    val drop = GraphemeUtils.lastClusterLength(emojiSearchQuery)
+                    emojiSearchQuery = emojiSearchQuery.dropLast(drop)
+                } else {
+                    currentLayer = KeyboardLayer.EMOJI
+                }
+                refreshKeyboardUi()
+            }
+            KeyAction.SHIFT -> {
+                emojiSearchShifted = !emojiSearchShifted
+                refreshKeyboardUi()
+            }
+            KeyAction.MODE_SWITCH -> {
+                emojiSearchUseMyanmar = !emojiSearchUseMyanmar
+                refreshKeyboardUi()
+            }
+            KeyAction.EMOJI -> {
+                emojiSearchQuery = ""
+                currentLayer = KeyboardLayer.EMOJI
+                refreshKeyboardUi()
+            }
+            KeyAction.ENTER -> {
+                emojiSearchQuery = ""
+                currentLayer = KeyboardLayer.ALPHA
+                refreshKeyboardUi()
+            }
+            KeyAction.SYMBOLS, KeyAction.SYMBOLS_ALT, KeyAction.TOGGLE_DIGIT_SCRIPT -> {
+                // Keep alpha layout active while typing an emoji search query
             }
         }
     }
