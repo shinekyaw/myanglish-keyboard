@@ -472,6 +472,7 @@ const RIME_RULES: &[RimeRule] = &[
             ("\u{1032}", 100, false),
             ("\u{1032}\u{1037}", 94, false),
             ("ည်\u{1038}", 90, false),
+            ("ည့်", 88, false),
             ("ယ်", 86, false),
         ],
     },
@@ -543,7 +544,12 @@ const RIME_RULES: &[RimeRule] = &[
     },
     RimeRule {
         roman: "al",
-        targets: &[("ယ်", 100, false), ("ယ်\u{1038}", 80, false), ("ည်", 72, false)],
+        targets: &[
+            ("ယ်", 100, false),
+            ("ယ်\u{1038}", 80, false),
+            ("\u{1032}", 78, false),
+            ("ည်", 72, false),
+        ],
     },
     RimeRule {
         roman: "el",
@@ -660,7 +666,7 @@ const RIME_RULES: &[RimeRule] = &[
             ("\u{102D}", 100, false),
             ("\u{102E}", 96, false),
             ("\u{102E}\u{1038}", 94, false),
-            ("ည်", 80, false),
+            ("ည်", 64, false),
         ],
     },
     RimeRule {
@@ -679,6 +685,7 @@ const RIME_RULES: &[RimeRule] = &[
             ("\u{1032}", 88, false),
             ("ယ်", 86, false),
             ("ည်", 82, false),
+            ("ည့်", 80, false),
             ("\u{102E}", 76, false),
             ("\u{102E}\u{1038}", 74, false),
             ("\u{102D}", 70, false),

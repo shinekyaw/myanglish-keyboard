@@ -2,7 +2,9 @@ mod lexicon;
 mod myanmar_reorder;
 mod personal;
 mod phonetic;
+mod reverse_phonetic;
 mod segmenter;
+mod translator;
 
 use std::collections::HashMap;
 
@@ -11,6 +13,10 @@ use myanmar_reorder::{backspace_utf16_count, process_direct_key};
 use personal::PersonalStore;
 use phonetic::{generate_syllables, triggers_sandhi_context};
 use segmenter::segment_unspaced;
+pub use translator::{
+    SourceLanguage, TargetLanguage, TokenKind, TranslatedToken, TranslationResult,
+};
+use translator::TranslatorCore;
 
 uniffi::setup_scaffolding!();
 
@@ -249,6 +255,33 @@ impl MyanglishEngine {
     }
 }
 
+/// Bidirectional offline Myanglish <-> Myanmar sentence/paragraph translator exposed via UniFFI.
+#[derive(uniffi::Object)]
+pub struct TranslatorEngine {
+    core: TranslatorCore,
+}
+
+#[uniffi::export]
+impl TranslatorEngine {
+    #[uniffi::constructor]
+    pub fn new() -> Self {
+        Self {
+            core: TranslatorCore::load(),
+        }
+    }
+
+    /// Translate full text or multi-line paragraphs between Myanglish and Myanmar.
+    /// `target` is optional when `source` is `Auto` (uses majority-script auto-detection).
+    pub fn translate(
+        &self,
+        text: String,
+        source: SourceLanguage,
+        target: Option<TargetLanguage>,
+    ) -> TranslationResult {
+        self.core.translate(&text, source, target)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -431,5 +464,71 @@ mod tests {
         assert!(engine.suggest("khine".into(), "".into()).iter().any(|c| c.text == "ခိုင်"));
         assert!(engine.suggest("htoon".into(), "".into()).iter().any(|c| c.text == "ထွန်း"));
         assert!(engine.suggest("kyaung".into(), "".into()).iter().any(|c| c.text == "ကြောင့်" || c.text == "ကျောင်း"));
+    }
+
+    #[test]
+    fn translator_bidirectional_paragraphs_and_token_swapping() {
+        let tr = TranslatorEngine::new();
+
+        // 1. Pure Myanglish -> Myanmar with slang, mashed phrase, and ambiguous tokens
+        let nkl = tr.translate("nay kaung lar\npbi!".into(), SourceLanguage::Auto, None);
+        assert_eq!(nkl.resolved_source, SourceLanguage::Myanglish);
+        assert_eq!(nkl.resolved_target, TargetLanguage::Myanmar);
+        assert_eq!(nkl.translated_text, "နေကောင်းလား\nပြီးပြီ!");
+        assert_eq!(translator::render_tokens(&nkl.tokens), nkl.translated_text);
+
+        // "lar" token should offer alternatives ("လား", "လာ")
+        let lar_tok = nkl.tokens.iter().find(|t| t.source == "lar").unwrap();
+        assert!(lar_tok.alternatives.contains(&"လား".to_string()));
+        assert!(lar_tok.alternatives.contains(&"လာ".to_string()));
+
+        // 2. Pure Myanmar -> Myanglish
+        let mm = tr.translate("မင်္ဂလာပါ\nနေကောင်းလား".into(), SourceLanguage::Auto, None);
+        assert_eq!(mm.resolved_source, SourceLanguage::Myanmar);
+        assert_eq!(mm.resolved_target, TargetLanguage::Myanglish);
+        assert_eq!(mm.translated_text, "mingalaba\nnay kaung lar");
+        assert_eq!(translator::render_tokens(&mm.tokens), mm.translated_text);
+
+        // 3. Unknown & strong English words preserved inline
+        let wave_kbz = tr.translate(
+            "ho nae ka shwe li mar wave kbz twae pwal phyit lar tal tel".into(),
+            SourceLanguage::Auto,
+            None,
+        );
+        assert_eq!(
+            wave_kbz.translated_text,
+            "ဟိုနဲ့ကရွှေလီမှာ wave kbz တွေပွဲဖြစ်လာတယ်တယ်"
+        );
+
+        // 4. Mixed Myanmar + English + acronyms + punctuation + emoji
+        let mixed_input = "tmw leave ယူဖော်အိမ်ကိုကုန်တယ်နဲ့ရေကိုင်ထားသူကဒီအားကို PPA tel. manager နိမ့်ပါတန် hte` ပေးနေပီ 😃";
+
+        // Auto majority-script picks Myanmar -> Myanglish, resetting sandhi after spaces ("pay nay pyi")
+        let auto_mixed = tr.translate(mixed_input.into(), SourceLanguage::Auto, None);
+        assert_eq!(auto_mixed.resolved_target, TargetLanguage::Myanglish);
+        println!("Auto Mixed -> Myanglish: {}", auto_mixed.translated_text);
+        assert!(auto_mixed.translated_text.contains("tmw leave"));
+        assert!(auto_mixed.translated_text.contains("PPA tel. manager"));
+        assert!(auto_mixed.translated_text.contains("pay nay pyi 😃"));
+        assert_eq!(
+            translator::render_tokens(&auto_mixed.tokens),
+            auto_mixed.translated_text
+        );
+
+        // Explicit Myanglish -> Myanmar normalizes tel. & hte` while preserving English & Myanmar
+        let to_mm = tr.translate(
+            mixed_input.into(),
+            SourceLanguage::Myanglish,
+            Some(TargetLanguage::Myanmar),
+        );
+        assert_eq!(to_mm.resolved_target, TargetLanguage::Myanmar);
+        println!("Explicit Mixed -> MM: {}", to_mm.translated_text);
+        assert!(to_mm.translated_text.starts_with("tmw leave ယူဖော်"));
+        assert!(to_mm.translated_text.contains(" PPA တယ်. manager "));
+        assert!(to_mm.translated_text.contains("ထည့်ပေးနေပီ 😃"));
+        assert_eq!(
+            translator::render_tokens(&to_mm.tokens),
+            to_mm.translated_text
+        );
     }
 }

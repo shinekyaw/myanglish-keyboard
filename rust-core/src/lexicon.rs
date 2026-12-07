@@ -166,4 +166,12 @@ impl Lexicon {
             .copied()
             .unwrap_or(EnglishTier::None)
     }
+
+    pub(crate) fn iter_slang(
+        &self,
+    ) -> impl Iterator<Item = (&'static str, &'static str, u32)> + '_ {
+        self.slang
+            .iter()
+            .flat_map(|(&k, vals)| vals.iter().map(move |&(mm, boost)| (k, mm, boost)))
+    }
 }
