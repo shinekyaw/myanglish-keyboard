@@ -1,0 +1,44 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="Myanglish Keyboard"
+    Manufacturer="Myanglish"
+    Version="$(var.ProductVersion)"
+    UpgradeCode="7C9A4E10-5B8C-4F91-9A1E-32D48F6E2001">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Myanglish Keyboard is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Myanglish Keyboard">
+        <Component Id="MyanglishTsfDll" Guid="7C9A4E10-5B8C-4F91-9A1E-32D48F6E2002">
+          <File Id="MyanglishTsfFile" Source="$(var.DllPath)" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <CustomAction
+      Id="RegisterTsfDll"
+      Directory="INSTALLFOLDER"
+      ExeCommand="regsvr32.exe /s &quot;[INSTALLFOLDER]myanglish_tsf.dll&quot;"
+      Execute="deferred"
+      Impersonate="no"
+      Return="check" />
+
+    <CustomAction
+      Id="UnregisterTsfDll"
+      Directory="INSTALLFOLDER"
+      ExeCommand="regsvr32.exe /u /s &quot;[INSTALLFOLDER]myanglish_tsf.dll&quot;"
+      Execute="deferred"
+      Impersonate="no"
+      Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="RegisterTsfDll" After="InstallFiles" Condition="NOT Installed" />
+      <Custom Action="UnregisterTsfDll" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot;" />
+    </InstallExecuteSequence>
+
+    <Feature Id="MainFeature" Title="Myanglish Keyboard" Level="1">
+      <ComponentRef Id="MyanglishTsfDll" />
+    </Feature>
+  </Package>
+</Wix>

@@ -1,0 +1,28 @@
+[package]
+name = "myanglish_tsf"
+version = "1.0.0"
+edition = "2021"
+
+[lib]
+name = "myanglish_tsf"
+crate-type = ["cdylib"]
+
+[dependencies]
+myanglish_core = { path = "../rust-core" }
+windows-core = "0.58"
+windows = { version = "0.58", features = [
+    "implement",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_SystemServices",
+    "Win32_System_Variant",
+    "Win32_UI_Controls",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_TextServices",
+    "Win32_UI_WindowsAndMessaging",
+] }
