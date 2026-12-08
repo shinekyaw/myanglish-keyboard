@@ -1,3 +1,5 @@
+pub mod c_abi;
+pub mod desktop_session;
 mod lexicon;
 mod myanmar_reorder;
 mod personal;
@@ -5,6 +7,10 @@ mod phonetic;
 mod reverse_phonetic;
 mod segmenter;
 mod translator;
+
+pub use desktop_session::{
+    DesktopAction, DesktopConfig, DesktopInputMode, DesktopKey, DesktopSession, ToggleShortcut,
+};
 
 use std::collections::HashMap;
 
