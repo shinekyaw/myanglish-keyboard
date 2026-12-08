@@ -7,6 +7,7 @@
 #include <fcitx-config/enum.h>
 #include <fcitx-config/iniparser.h>
 #include <fcitx-utils/i18n.h>
+#include <fcitx-utils/signals.h>
 #include <fcitx/action.h>
 #include <fcitx/addonfactory.h>
 #include <fcitx/addonmanager.h>
@@ -86,6 +87,7 @@ private:
     MyanglishFcitxConfig config_;
     FactoryFor<MyanglishState> factory_;
     SimpleAction modeAction_;
+    ScopedConnection modeActionConn_;
 };
 
 class MyanglishEngineFactory final : public AddonFactory {

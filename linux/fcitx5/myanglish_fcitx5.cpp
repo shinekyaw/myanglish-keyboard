@@ -3,7 +3,7 @@
 #include <fcitx-utils/keysym.h>
 #include <fcitx-utils/standardpath.h>
 #include <fcitx-utils/utf8.h>
-#include <fcitx/candidateword.h>
+#include <fcitx/candidatelist.h>
 #include <fcitx/inputpanel.h>
 #include <fcitx/statusarea.h>
 #include <fcitx/text.h>
@@ -162,7 +162,7 @@ MyanglishEngine::MyanglishEngine(Instance *instance)
 
     modeAction_.setShortText("MY");
     modeAction_.setLongText("Myanglish Mode (MY)");
-    modeAction_.connect<SimpleAction::Activated>([this](InputContext *ic) {
+    modeActionConn_ = modeAction_.connect<SimpleAction::Activated>([this](InputContext *ic) {
         auto *state = ic->propertyFor(&factory_);
         if (!state || !state->session()) {
             return;

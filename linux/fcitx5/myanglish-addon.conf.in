@@ -1,7 +1,7 @@
 [Addon]
 Name=Myanglish
 Type=SharedLibrary
-Library=libmyanglish
+Library=libmyanglish.so
 Category=InputMethod
 Version=1.0.0
 Configurable=True
