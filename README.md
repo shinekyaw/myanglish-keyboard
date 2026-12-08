@@ -39,3 +39,14 @@ Install dev packages (e.g. Ubuntu/Debian: `libibus-1.0-dev libglib2.0-dev fcitx5
 # Optional .deb & .tar.gz:
 ./linux/package-linux.sh
 ```
+
+## Credits & Acknowledgments
+
+- **Author & Maintainer**: [Shine Kyaw Kyaw Aung](https://github.com/shinekyaw)
+- **Lexicon & Dictionary Data** (see [rust-core/data/LICENSES.txt](rust-core/data/LICENSES.txt)):
+  - [ye-kyaw-thu/myWord](https://github.com/ye-kyaw-thu/myWord) & [ye-kyaw-thu/oppaWord](https://github.com/ye-kyaw-thu/oppaWord) — Burmese unigram & bigram word frequency data (MIT License)
+  - [ICU Burmese Dictionary](https://github.com/unicode-org/icu) (`burmesedict.txt`) — LeRoy Benjamin Sharon / kanyawtech (Unicode-3.0 & BSD-3-Clause)
+- **Linguistic & Transliteration References** (see [docs/myanglish-research.md](docs/myanglish-research.md)):
+  - [WaitZar](https://github.com/yathit/waitzar), [Burglish](https://github.com/scriptive/burglish), [mya2rom](https://github.com/myanmaropenwordnet/mya2rom), [myRoman](https://github.com/ye-kyaw-thu/myRoman), and Unicode §16.3 Myanmar / UTN #11
+- **Core & Platform Tooling**:
+  - [Rust](https://www.rust-lang.org/) & [UniFFI](https://github.com/mozilla/uniffi-rs), Android `InputMethodService` (Kotlin), macOS `InputMethodKit` (Swift), Windows Text Services Framework ([`windows-rs`](https://github.com/microsoft/windows-rs)), Linux [IBus](https://github.com/ibus/ibus) & [Fcitx5](https://github.com/fcitx/fcitx5), and [Nunito](docs/brand/logo/Nunito-OFL.txt) (SIL OFL 1.1) for brand typography.
