@@ -5,7 +5,18 @@
 
 # Rust
 rust-core/target/
+windows/target/
 **/*.rs.bk
+
+# Desktop build outputs
+macos/build/
+macos/Generated/
+windows/build/
+linux/build/
+*.dmg
+*.pkg
+*.msi
+*.deb
 
 # Android / Gradle
 android/.gradle/

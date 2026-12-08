@@ -1,0 +1,81 @@
+name: Desktop Keyboards CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  rust-core-test:
+    name: Rust Core Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run cargo test
+        working-directory: rust-core
+        run: cargo test
+
+  macos-build:
+    name: macOS (Universal InputMethodKit)
+    needs: rust-core-test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Build & Package macOS .app / .pkg / .dmg
+        run: |
+          chmod +x scripts/build-rust-apple.sh macos/build-macos.sh macos/package-macos.sh
+          ./macos/package-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: myanglish-macos
+          path: macos/build/dist/*
+
+  windows-build:
+    name: Windows (TSF COM DLL + MSI/ZIP)
+    needs: rust-core-test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+      - name: Install WiX Toolset v4
+        shell: pwsh
+        run: dotnet tool install --global wix --version 4.*
+      - name: Build & Package Windows .zip / .msi
+        shell: pwsh
+        run: ./windows/package-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: myanglish-windows
+          path: windows/build/dist/*
+
+  linux-build:
+    name: Linux (IBus + Fcitx5 + DEB/TAR)
+    needs: rust-core-test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux IBus and Fcitx5 dev dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake pkg-config \
+            libibus-1.0-dev libglib2.0-dev \
+            fcitx5 libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev \
+            python3-gi gir1.2-gtk-3.0
+      - name: Build & Package Linux .deb / .tar.gz
+        run: |
+          chmod +x linux/build-linux.sh linux/package-linux.sh linux/ibus/ibus-setup-myanglish
+          python3 -m py_compile linux/ibus/ibus-setup-myanglish
+          ./linux/package-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: myanglish-linux
+          path: linux/build/dist/*

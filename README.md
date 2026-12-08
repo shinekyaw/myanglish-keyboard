@@ -1,12 +1,41 @@
 # Myanglish Keyboard (Myanmar + Myanglish IME)
 
-Offline-first Myanmar keyboard app with a shared **Rust** transliteration core (`UniFFI`) and native **Kotlin** Android IME (`InputMethodService`), designed for future **iOS** support.
+Offline-first Myanmar keyboard app with a shared **Rust** transliteration core (`UniFFI`, C ABI, and direct Rust crate), native **Android** IME (`InputMethodService`), and native desktop IMEs for **macOS** (`InputMethodKit`), **Windows** (`Text Services Framework`), and **Linux** (`IBus` & `Fcitx5`), structured for future **iOS** support.
 
 ## Features
 - **Hybrid Myanglish Transliteration**: Type `nay kaung lar` or mashed `naykaunglar` → `နေကောင်းလား`.
-- **Smart Join**: `Space` commits the top Myanmar match without inserting an extra space; a second `Space` inserts an actual space.
-- **Smart Undo-Commit**: Immediate `Backspace` after `Space` reverts the committed word back into the editable Myanglish composing buffer.
+- **Smart Join**: `Space` commits the highlighted Myanmar match without inserting an extra space; a second `Space` inserts an actual space.
+- **Smart Undo-Commit**: Immediate `Backspace` after `Space` reverts the committed word back into the editable Myanglish composing buffer (where supported by the host app).
+- **Desktop Ergonomics**: Raw Latin underlined inline preedit, vertical numbered candidate popup (`1`–`6`), Arrow/Tab highlight navigation, `Enter` commits without newline, `Esc` cancels, and `Shift` tap toggles Myanglish ↔ English pass-through.
 - **Full Chat Shorthand**: Supports `kg` (`ကောင်း`), `pbi` (`ပြီးပြီ`), `bello` (`ဘယ်လို`), `tl` (`တယ်`), `ml` (`မယ်`), `bu` (`ဘူး`), etc.
 - **Smart Mixed-Script**: Recognizes common English loanwords (`coffee`, `ok`, `meeting`, `download`, etc.) and keeps raw Romanized input as an accessible candidate.
-- **Direct Myanmar Layout**: Gboard / Bagan-style compact mobile layout with smart vowel/medial reordering.
-- **100% Offline & Private**: Zero `INTERNET` permission; local adaptive candidate frequency learning.
+- **Direct Myanmar Layout (Android)**: Gboard / Bagan-style compact mobile layout with smart vowel/medial reordering.
+- **100% Offline & Private**: Zero network dependency; local adaptive candidate frequency learning.
+
+## Desktop Build & Install
+
+### macOS (`InputMethodKit`)
+```bash
+./macos/build-macos.sh
+./macos/install-macos.sh
+# Optional .dmg & .pkg:
+./macos/package-macos.sh
+```
+Enable in **System Settings → Keyboard → Input Sources → Edit… → `+` → Burmese → Myanglish**.
+
+### Windows (`TSF COM DLL`)
+Run in PowerShell (install requires an Administrator prompt):
+```powershell
+.\windows\build-windows.ps1
+.\windows\install-windows.ps1
+```
+Select **Myanglish** via `Win + Space`.
+
+### Linux (`IBus` & `Fcitx5`)
+Install dev packages (e.g. Ubuntu/Debian: `libibus-1.0-dev libglib2.0-dev fcitx5 libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev cmake pkg-config python3-gi gir1.2-gtk-3.0`):
+```bash
+./linux/build-linux.sh
+./linux/install-linux.sh
+# Optional .deb & .tar.gz:
+./linux/package-linux.sh
+```
