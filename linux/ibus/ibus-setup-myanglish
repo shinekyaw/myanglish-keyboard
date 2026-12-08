@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+import os
+from pathlib import Path
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+
+
+def data_dir() -> Path:
+    xdg = os.environ.get("XDG_DATA_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".local" / "share"
+    d = base / "myanglish"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def load_config(path: Path) -> dict:
+    cfg = {
+        "max_candidates": 6,
+        "smart_join": True,
+        "smart_undo_commit": True,
+        "myanmar_punctuation": False,
+        "toggle_shortcut": "shift_tap",
+        "font_size": 15,
+    }
+    if not path.exists():
+        return cfg
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if "\t" not in line:
+            continue
+        k, v = line.split("\t", 1)
+        k, v = k.strip(), v.strip()
+        if k == "max_candidates" and v.isdigit():
+            cfg[k] = max(1, min(9, int(v)))
+        elif k in ("smart_join", "smart_undo_commit", "myanmar_punctuation"):
+            cfg[k] = v in ("1", "true")
+        elif k == "toggle_shortcut" and v in ("shift_tap", "ctrl_shift_space", "caps_lock_tap", "none"):
+            cfg[k] = v
+        elif k == "font_size" and v.isdigit():
+            cfg[k] = max(11, min(28, int(v)))
+    return cfg
+
+
+def save_config(path: Path, cfg: dict) -> None:
+    lines = [
+        f"max_candidates\t{cfg['max_candidates']}",
+        f"smart_join\t{1 if cfg['smart_join'] else 0}",
+        f"smart_undo_commit\t{1 if cfg['smart_undo_commit'] else 0}",
+        f"myanmar_punctuation\t{1 if cfg['myanmar_punctuation'] else 0}",
+        f"toggle_shortcut\t{cfg['toggle_shortcut']}",
+        f"font_size\t{cfg['font_size']}",
+    ]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+class MyanglishPrefsWindow(Gtk.Window):
+    def __init__(self) -> None:
+        super().__init__(title="Myanglish Keyboard Preferences")
+        self.set_default_size(430, 310)
+        self.set_border_width(18)
+
+        self.dir = data_dir()
+        self.cfg_path = self.dir / "desktop_config.tsv"
+        self.cfg = load_config(self.cfg_path)
+
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add(vbox)
+
+        grid = Gtk.Grid(column_spacing=12, row_spacing=10)
+        vbox.pack_start(grid, False, False, 0)
+
+        shortcut_lbl = Gtk.Label(label="Mode Toggle Shortcut:", xalign=1.0)
+        self.shortcut_combo = Gtk.ComboBoxText()
+        self.shortcuts = [
+            ("shift_tap", "Shift Tap (Recommended)"),
+            ("ctrl_shift_space", "Ctrl + Shift + Space"),
+            ("caps_lock_tap", "Caps Lock Tap"),
+            ("none", "Disabled (Use IBus panel)"),
+        ]
+        for idx, (sid, title) in enumerate(self.shortcuts):
+            self.shortcut_combo.append(sid, title)
+            if sid == self.cfg["toggle_shortcut"]:
+                self.shortcut_combo.set_active(idx)
+        self.shortcut_combo.connect("changed", self.on_changed)
+        grid.attach(shortcut_lbl, 0, 0, 1, 1)
+        grid.attach(self.shortcut_combo, 1, 0, 1, 1)
+
+        cand_lbl = Gtk.Label(label="Max Candidates:", xalign=1.0)
+        self.cand_spin = Gtk.SpinButton.new_with_range(3, 9, 1)
+        self.cand_spin.set_value(self.cfg["max_candidates"])
+        self.cand_spin.connect("value-changed", self.on_changed)
+        grid.attach(cand_lbl, 0, 1, 1, 1)
+        grid.attach(self.cand_spin, 1, 1, 1, 1)
+
+        self.smart_join_cb = Gtk.CheckButton.new_with_label(
+            "Smart Join (Space commits Myanmar without trailing space)"
+        )
+        self.smart_join_cb.set_active(self.cfg["smart_join"])
+        self.smart_join_cb.connect("toggled", self.on_changed)
+        vbox.pack_start(self.smart_join_cb, False, False, 0)
+
+        self.smart_undo_cb = Gtk.CheckButton.new_with_label(
+            "Smart Undo-Commit (Immediate Backspace restores Myanglish)"
+        )
+        self.smart_undo_cb.set_active(self.cfg["smart_undo_commit"])
+        self.smart_undo_cb.connect("toggled", self.on_changed)
+        vbox.pack_start(self.smart_undo_cb, False, False, 0)
+
+        self.mm_punct_cb = Gtk.CheckButton.new_with_label(
+            "Map '.' and ',' to Myanmar '။' and '၊' in Myanglish mode"
+        )
+        self.mm_punct_cb.set_active(self.cfg["myanmar_punctuation"])
+        self.mm_punct_cb.connect("toggled", self.on_changed)
+        vbox.pack_start(self.mm_punct_cb, False, False, 0)
+
+        clear_btn = Gtk.Button(label="Clear Personal Dictionary")
+        clear_btn.connect("clicked", self.on_clear)
+        vbox.pack_start(clear_btn, False, False, 4)
+
+    def on_changed(self, _widget) -> None:
+        sid = self.shortcut_combo.get_active_id() or "shift_tap"
+        self.cfg["toggle_shortcut"] = sid
+        self.cfg["max_candidates"] = int(self.cand_spin.get_value())
+        self.cfg["smart_join"] = self.smart_join_cb.get_active()
+        self.cfg["smart_undo_commit"] = self.smart_undo_cb.get_active()
+        self.cfg["myanmar_punctuation"] = self.mm_punct_cb.get_active()
+        save_config(self.cfg_path, self.cfg)
+
+    def on_clear(self, _widget) -> None:
+        dialog = Gtk.MessageDialog(
+            transient_for=self,
+            flags=0,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.OK_CANCEL,
+            text="Clear Personal Dictionary?",
+        )
+        dialog.format_secondary_text(
+            "This deletes locally learned Myanglish word rankings and bigrams."
+        )
+        resp = dialog.run()
+        dialog.destroy()
+        if resp == Gtk.ResponseType.OK:
+            pdict = self.dir / "personal_dict.tsv"
+            if pdict.exists():
+                pdict.unlink()
+
+
+if __name__ == "__main__":
+    win = MyanglishPrefsWindow()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()

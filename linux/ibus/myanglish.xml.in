@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+    <name>org.freedesktop.IBus.Myanglish</name>
+    <description>Myanglish Hybrid Myanmar Input Method</description>
+    <exec>@MYANGLISH_IBUS_EXEC@ --ibus</exec>
+    <version>1.0.0</version>
+    <author>Myanglish</author>
+    <license>MIT</license>
+    <homepage>https://github.com/myanglish/myanglish-keyboard</homepage>
+    <textdomain>myanglish</textdomain>
+    <engines>
+        <engine>
+            <name>myanglish</name>
+            <language>my</language>
+            <license>MIT</license>
+            <author>Myanglish</author>
+            <icon>@MYANGLISH_ICON_PATH@</icon>
+            <layout>us</layout>
+            <longname>Myanglish</longname>
+            <description>Type Myanmar using Myanglish phonetic Latin</description>
+            <rank>90</rank>
+            <setup>@MYANGLISH_IBUS_SETUP@</setup>
+        </engine>
+    </engines>
+</component>

@@ -1,0 +1,7 @@
+[InputMethod]
+Name=Myanglish
+Icon=myanglish
+Label=MY
+LangCode=my
+Addon=myanglish
+Configurable=True
