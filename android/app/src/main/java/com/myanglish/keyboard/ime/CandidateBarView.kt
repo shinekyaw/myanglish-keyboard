@@ -39,6 +39,9 @@ class CandidateBarView @JvmOverloads constructor(
     private var activeMode: InputMode = InputMode.MYANGLISH
     private var panelOpen: Boolean = false
     private var currentCandidates: List<Candidate> = emptyList()
+    private var showModeChips: Boolean = true
+    private var hideMyanglishChip: Boolean = false
+    private var showEmojiButton: Boolean = true
     private var emojiSearchActive: Boolean = false
     private var emojiSearchQuery: String = ""
     private var emojiSearchResults: List<Pair<EmojiItem, String>> = emptyList()
@@ -109,11 +112,22 @@ class CandidateBarView @JvmOverloads constructor(
         settingsBtn.setColorFilter(p.hint)
     }
 
-    fun setState(mode: InputMode, isPanelOpen: Boolean, candidates: List<Candidate>) {
+    fun setState(
+        mode: InputMode,
+        isPanelOpen: Boolean,
+        candidates: List<Candidate>,
+        showModeChips: Boolean = true,
+        hideMyanglishChip: Boolean = false,
+        showEmojiButton: Boolean = true,
+    ) {
         emojiSearchActive = false
         activeMode = mode
         panelOpen = isPanelOpen
         currentCandidates = candidates
+        this.showModeChips = showModeChips
+        this.hideMyanglishChip = hideMyanglishChip
+        this.showEmojiButton = showEmojiButton
+        emojiBtn.visibility = if (showEmojiButton) VISIBLE else GONE
         updateLeftBrandButton()
         renderCurrentState()
     }
@@ -122,6 +136,7 @@ class CandidateBarView @JvmOverloads constructor(
         emojiSearchActive = true
         emojiSearchQuery = query
         emojiSearchResults = results
+        emojiBtn.visibility = VISIBLE
         updateLeftBrandButton()
         applyPalette(palette)
         renderCurrentState()
@@ -183,13 +198,16 @@ class CandidateBarView @JvmOverloads constructor(
 
     private fun renderIdleToolbar() {
         stripContainer.removeAllViews()
-        for (m in InputMode.entries) {
-            val selected = m == activeMode && !panelOpen
-            val chip = makePill(
-                text = m.displayLabel,
-                highlighted = selected,
-            ) { onModeChipClick?.invoke(m) }
-            stripContainer.addView(chip)
+        if (showModeChips) {
+            for (m in InputMode.entries) {
+                if (hideMyanglishChip && m == InputMode.MYANGLISH) continue
+                val selected = m == activeMode && !panelOpen
+                val chip = makePill(
+                    text = m.displayLabel,
+                    highlighted = selected,
+                ) { onModeChipClick?.invoke(m) }
+                stripContainer.addView(chip)
+            }
         }
         scrollView.scrollTo(0, 0)
     }

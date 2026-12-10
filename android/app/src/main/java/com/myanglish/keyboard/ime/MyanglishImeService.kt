@@ -36,6 +36,8 @@ class MyanglishImeService : InputMethodService() {
     private var dynamicThemeContext: Context? = null
 
     private var currentLayer: KeyboardLayer = KeyboardLayer.ALPHA
+    private var currentFieldConfig: InputFieldConfig = InputFieldConfig.TEXT
+    private var suppressModePersistence: Boolean = false
     private var latestCandidates: List<Candidate> = emptyList()
     private var enterActionKind: EnterActionKind = EnterActionKind.RETURN
     private var lastOwnEditUptimeMs: Long = 0L
@@ -134,13 +136,14 @@ class MyanglishImeService : InputMethodService() {
             engine = engine,
             onCandidatesChanged = { cands ->
                 latestCandidates = cands
-                val panelOpen = currentLayer == KeyboardLayer.EMOJI || currentLayer == KeyboardLayer.THEME
-                candidateBar?.setState(session.mode, panelOpen, cands)
+                updateCandidateBarState(cands)
             },
             onModeChanged = { newMode ->
-                prefs.lastInputMode = newMode
+                if (!suppressModePersistence && currentFieldConfig.persistModeChanges) {
+                    prefs.lastInputMode = newMode
+                }
                 if (currentLayer == KeyboardLayer.EMOJI || currentLayer == KeyboardLayer.THEME) {
-                    currentLayer = KeyboardLayer.ALPHA
+                    currentLayer = currentFieldConfig.baseLayer
                 }
                 refreshKeyboardUi()
             },
@@ -172,7 +175,7 @@ class MyanglishImeService : InputMethodService() {
             onModeChipClick = { mode ->
                 triggerFeedback()
                 emojiSearchQuery = ""
-                currentLayer = KeyboardLayer.ALPHA
+                currentLayer = currentFieldConfig.baseLayer
                 session.setMode(mode, textTarget)
                 refreshKeyboardUi()
             }
@@ -180,7 +183,7 @@ class MyanglishImeService : InputMethodService() {
                 triggerFeedback()
                 emojiSearchQuery = ""
                 currentLayer = if (currentLayer == KeyboardLayer.THEME) {
-                    KeyboardLayer.ALPHA
+                    currentFieldConfig.baseLayer
                 } else {
                     KeyboardLayer.THEME
                 }
@@ -190,7 +193,7 @@ class MyanglishImeService : InputMethodService() {
                 triggerFeedback()
                 emojiSearchQuery = ""
                 currentLayer = if (currentLayer == KeyboardLayer.EMOJI) {
-                    KeyboardLayer.ALPHA
+                    currentFieldConfig.baseLayer
                 } else {
                     KeyboardLayer.EMOJI
                 }
@@ -247,7 +250,7 @@ class MyanglishImeService : InputMethodService() {
                 refreshKeyboardUi()
             }
             onCloseClick = {
-                currentLayer = KeyboardLayer.ALPHA
+                currentLayer = currentFieldConfig.baseLayer
                 refreshKeyboardUi()
             }
         }
@@ -266,7 +269,7 @@ class MyanglishImeService : InputMethodService() {
             }
             onCloseClick = {
                 triggerFeedback()
-                currentLayer = KeyboardLayer.ALPHA
+                currentLayer = currentFieldConfig.baseLayer
                 refreshKeyboardUi()
             }
         }
@@ -290,12 +293,7 @@ class MyanglishImeService : InputMethodService() {
         super.onStartInput(attribute, restarting)
         trackedSelStart = attribute?.initialSelStart ?: -1
         trackedSelEnd = attribute?.initialSelEnd ?: -1
-        enterActionKind = resolveEnterActionKind(attribute)
-        val caps = attribute?.let {
-            (it.inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0 ||
-                (it.inputType and InputType.TYPE_TEXT_FLAG_CAP_WORDS) != 0
-        } ?: false
-        session.onStartInput(caps)
+        applyFieldConfig(attribute)
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -305,10 +303,30 @@ class MyanglishImeService : InputMethodService() {
         dynamicThemeContext = DynamicColors.wrapContextIfAvailable(
             ContextThemeWrapper(this, R.style.Theme_MyanglishKeyboard),
         )
-        enterActionKind = resolveEnterActionKind(info)
+        val nextConfig = InputFieldConfig.fromEditorInfo(info)
+        if (nextConfig != currentFieldConfig) {
+            applyFieldConfig(info)
+        } else {
+            enterActionKind = resolveEnterActionKind(info)
+        }
         emojiSearchQuery = ""
-        currentLayer = KeyboardLayer.ALPHA
+        currentLayer = currentFieldConfig.baseLayer
         refreshKeyboardUi()
+    }
+
+    private fun applyFieldConfig(info: EditorInfo?) {
+        val nextConfig = InputFieldConfig.fromEditorInfo(info)
+        currentFieldConfig = nextConfig
+        enterActionKind = resolveEnterActionKind(info)
+        suppressModePersistence = true
+        try {
+            session.setAllowMyanglish(nextConfig.allowMyanglish, null)
+            val targetMode = nextConfig.defaultMode ?: prefs.lastInputMode
+            session.setMode(targetMode, null)
+        } finally {
+            suppressModePersistence = false
+        }
+        session.onStartInput(nextConfig.autoCapitalize)
     }
 
     override fun onUpdateSelection(
@@ -361,13 +379,8 @@ class MyanglishImeService : InputMethodService() {
             KeyAction.ENTER -> session.handleEnter(textTarget)
             KeyAction.SPACE -> session.handleSpace(textTarget)
             KeyAction.MODE_SWITCH -> {
-                val targetMode = when (session.mode) {
-                    InputMode.MYANGLISH -> InputMode.MYANMAR_DIRECT
-                    InputMode.MYANMAR_DIRECT -> InputMode.ENGLISH
-                    InputMode.ENGLISH -> InputMode.MYANGLISH
-                }
-                currentLayer = KeyboardLayer.ALPHA
-                session.setMode(targetMode, textTarget)
+                currentLayer = currentFieldConfig.baseLayer
+                session.cycleMode(textTarget)
             }
             KeyAction.SYMBOLS -> {
                 currentLayer = if (currentLayer == KeyboardLayer.ALPHA) {
@@ -393,7 +406,20 @@ class MyanglishImeService : InputMethodService() {
                 currentLayer = KeyboardLayer.EMOJI
                 refreshKeyboardUi()
             }
+            KeyAction.NONE -> Unit
         }
+    }
+
+    private fun updateCandidateBarState(candidates: List<Candidate>) {
+        val panelOpen = currentLayer == KeyboardLayer.EMOJI || currentLayer == KeyboardLayer.THEME
+        candidateBar?.setState(
+            mode = session.mode,
+            isPanelOpen = panelOpen,
+            candidates = candidates,
+            showModeChips = currentFieldConfig.showModeChips,
+            hideMyanglishChip = currentFieldConfig.hideMyanglishChip,
+            showEmojiButton = currentFieldConfig.showEmojiButton,
+        )
     }
 
     private fun refreshKeyboardUi() {
@@ -417,7 +443,7 @@ class MyanglishImeService : InputMethodService() {
             val resolved = emojiPicker?.getResolvedDisplayList(matches).orEmpty()
             candidateBar?.setEmojiSearchState(emojiSearchQuery, resolved)
         } else {
-            candidateBar?.setState(session.mode, isEmoji || isTheme, latestCandidates)
+            updateCandidateBarState(latestCandidates)
         }
 
         when {
@@ -459,6 +485,7 @@ class MyanglishImeService : InputMethodService() {
                     mode = session.mode,
                     layer = currentLayer,
                     burmeseDigitsInSymbols = prefs.burmeseDigitsInSymbols,
+                    fieldConfig = currentFieldConfig,
                 )
                 keyboardView?.setKeyboardState(
                     mode = session.mode,
@@ -466,6 +493,7 @@ class MyanglishImeService : InputMethodService() {
                     isShifted = session.shifted,
                     isCapsLock = session.capsLock,
                     enterAction = enterActionKind,
+                    hidePreviewPopup = currentFieldConfig.hideKeyPreview,
                 )
             }
         }
@@ -506,10 +534,10 @@ class MyanglishImeService : InputMethodService() {
             }
             KeyAction.ENTER -> {
                 emojiSearchQuery = ""
-                currentLayer = KeyboardLayer.ALPHA
+                currentLayer = currentFieldConfig.baseLayer
                 refreshKeyboardUi()
             }
-            KeyAction.SYMBOLS, KeyAction.SYMBOLS_ALT, KeyAction.TOGGLE_DIGIT_SCRIPT -> {
+            KeyAction.SYMBOLS, KeyAction.SYMBOLS_ALT, KeyAction.TOGGLE_DIGIT_SCRIPT, KeyAction.NONE -> {
                 // Keep alpha layout active while typing an emoji search query
             }
         }

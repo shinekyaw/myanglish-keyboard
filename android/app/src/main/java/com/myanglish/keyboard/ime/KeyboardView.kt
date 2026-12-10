@@ -53,6 +53,7 @@ class KeyboardView @JvmOverloads constructor(
     private var capsLock: Boolean = false
     private var currentMode: InputMode = InputMode.MYANGLISH
     private var enterActionKind: EnterActionKind = EnterActionKind.RETURN
+    private var hideKeyPreview: Boolean = false
 
     private var activePointerId = MotionEvent.INVALID_POINTER_ID
     private var pressedKey: PlacedKey? = null
@@ -114,12 +115,17 @@ class KeyboardView @JvmOverloads constructor(
         isShifted: Boolean,
         isCapsLock: Boolean,
         enterAction: EnterActionKind = EnterActionKind.RETURN,
+        hidePreviewPopup: Boolean = false,
     ) {
         currentMode = mode
         rows = newRows
         shifted = isShifted
         capsLock = isCapsLock
         enterActionKind = enterAction
+        hideKeyPreview = hidePreviewPopup
+        if (hideKeyPreview) {
+            dismissKeyPreview()
+        }
         layoutKeys(width, height)
         requestLayout()
         invalidate()
@@ -192,8 +198,9 @@ class KeyboardView @JvmOverloads constructor(
         val defaultCorner = dp(7).toFloat()
 
         for (pk in placedKeys) {
-            val isPressed = pk == pressedKey
             val spec = pk.spec
+            if (spec.action == KeyAction.NONE) continue
+            val isPressed = pk == pressedKey
             val shiftActive = spec.action == KeyAction.SHIFT && (shifted || capsLock)
             val corner = if (spec.isPill) min(pk.rect.width(), pk.rect.height()) / 2f else defaultCorner
 
@@ -243,7 +250,7 @@ class KeyboardView @JvmOverloads constructor(
 
             val isMyanmar = KeyboardLayouts.isMyanmarText(resolvedLabel)
             val baseSp = when {
-                spec.action == KeyAction.SPACE -> 14f
+                spec.action == KeyAction.SPACE -> if (resolvedLabel == "␣") 18f else 14f
                 spec.action == KeyAction.ENTER -> 13.5f
                 spec.isFunctional || spec.isAccent -> if (isMyanmar) 14.5f else 16f
                 isMyanmar -> 20f
@@ -450,11 +457,14 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun findKeyAt(x: Float, y: Float): PlacedKey? {
         for (pk in placedKeys) {
-            if (pk.rect.contains(x, y)) return pk
+            if (pk.rect.contains(x, y)) {
+                return if (pk.spec.action == KeyAction.NONE) null else pk
+            }
         }
         var best: PlacedKey? = null
         var bestDist = Float.MAX_VALUE
         for (pk in placedKeys) {
+            if (pk.spec.action == KeyAction.NONE) continue
             val dx = x - pk.rect.centerX()
             val dy = y - pk.rect.centerY()
             val d = dx * dx + dy * dy
@@ -499,7 +509,7 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private fun showKeyPreview(pk: PlacedKey) {
-        if (pk.spec.isFunctional || pk.spec.action == KeyAction.SPACE || pk.spec.isAccent) {
+        if (hideKeyPreview || pk.spec.action == KeyAction.NONE || pk.spec.isFunctional || pk.spec.action == KeyAction.SPACE || pk.spec.isAccent) {
             dismissKeyPreview()
             return
         }

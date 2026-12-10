@@ -233,4 +233,48 @@ class MyanglishSessionTest {
             assertEquals("Failed full-selection delete in $mode", "", target.committed.toString())
         }
     }
+
+    @Test
+    fun disablingMyanglishPreventsComposingAndRestrictsModeCycling() {
+        var suggestCalls = 0
+        val engine = object : MyanglishEngineInterface {
+            override fun clearPersonalData() {}
+            override fun directMyanmarBackspace(currentTextBeforeCursor: String): UInt = 1u
+            override fun processDirectMyanmarKey(currentTextBeforeCursor: String, key: String): DirectInputEdit =
+                DirectInputEdit(0u, key)
+            override fun recordSelection(latin: String, chosen: String, prevMyanmarContext: String) {}
+            override fun suggest(composingLatin: String, prevMyanmarContext: String): List<Candidate> {
+                suggestCalls++
+                return listOf(Candidate(composingLatin, true, 100))
+            }
+        }
+        var latestCandidates: List<Candidate> = emptyList()
+        val session = MyanglishSession(engine, { latestCandidates = it }, {}, {})
+        val target = FakeTarget()
+
+        session.setAllowMyanglish(false, target)
+        assertEquals(InputMode.ENGLISH, session.mode)
+
+        // Trying to force MYANGLISH coerces to ENGLISH
+        session.setMode(InputMode.MYANGLISH, target)
+        assertEquals(InputMode.ENGLISH, session.mode)
+
+        // Typing commits directly without composing or querying suggestions
+        "secret".forEach { session.handleCharacter(it.toString(), target) }
+        assertEquals("secret", target.committed.toString())
+        assertEquals("", target.composing)
+        assertEquals(0, suggestCalls)
+        assertTrue(latestCandidates.isEmpty())
+
+        // Cycling only alternates between ENGLISH and MYANMAR_DIRECT
+        session.cycleMode(target)
+        assertEquals(InputMode.MYANMAR_DIRECT, session.mode)
+        session.cycleMode(target)
+        assertEquals(InputMode.ENGLISH, session.mode)
+
+        // Re-enabling restores MYANGLISH capability
+        session.setAllowMyanglish(true, target)
+        session.setMode(InputMode.MYANGLISH, target)
+        assertEquals(InputMode.MYANGLISH, session.mode)
+    }
 }

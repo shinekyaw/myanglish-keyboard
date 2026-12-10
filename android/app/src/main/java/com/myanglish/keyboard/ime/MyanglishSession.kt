@@ -38,6 +38,8 @@ class MyanglishSession(
         private set
     var capsLock: Boolean = false
         private set
+    var allowMyanglish: Boolean = true
+        private set
 
     private val composingLatin = StringBuilder()
     private var currentCandidates: List<Candidate> = emptyList()
@@ -47,25 +49,44 @@ class MyanglishSession(
 
     fun currentComposingText(): String = composingLatin.toString()
 
+    fun setAllowMyanglish(allowed: Boolean, target: TextTarget? = null) {
+        allowMyanglish = allowed
+        if (!allowed && mode == InputMode.MYANGLISH) {
+            setMode(InputMode.ENGLISH, target)
+        }
+    }
+
     fun setMode(newMode: InputMode, target: TextTarget?) {
-        if (mode == newMode) return
+        val resolvedMode = if (!allowMyanglish && newMode == InputMode.MYANGLISH) {
+            InputMode.ENGLISH
+        } else {
+            newMode
+        }
+        if (mode == resolvedMode) return
         if (target != null && composingLatin.isNotEmpty()) {
             commitTopOrRaw(target, insertSpaceIfEnglish = false)
         }
         clearComposingOnly()
         lastUndoRecord = null
-        mode = newMode
+        mode = resolvedMode
         shifted = false
         capsLock = false
         onShiftChanged(false)
-        onModeChanged(newMode)
+        onModeChanged(resolvedMode)
     }
 
     fun cycleMode(target: TextTarget?) {
-        val next = when (mode) {
-            InputMode.MYANGLISH -> InputMode.MYANMAR_DIRECT
-            InputMode.MYANMAR_DIRECT -> InputMode.ENGLISH
-            InputMode.ENGLISH -> InputMode.MYANGLISH
+        val next = if (!allowMyanglish) {
+            when (mode) {
+                InputMode.MYANMAR_DIRECT -> InputMode.ENGLISH
+                InputMode.ENGLISH, InputMode.MYANGLISH -> InputMode.MYANMAR_DIRECT
+            }
+        } else {
+            when (mode) {
+                InputMode.MYANGLISH -> InputMode.MYANMAR_DIRECT
+                InputMode.MYANMAR_DIRECT -> InputMode.ENGLISH
+                InputMode.ENGLISH -> InputMode.MYANGLISH
+            }
         }
         setMode(next, target)
     }
@@ -100,7 +121,11 @@ class MyanglishSession(
     fun handleCharacter(ch: String, target: TextTarget) {
         lastUndoRecord = null
         when (mode) {
-            InputMode.MYANGLISH -> handleMyanglishChar(ch, target)
+            InputMode.MYANGLISH -> if (allowMyanglish) {
+                handleMyanglishChar(ch, target)
+            } else {
+                handleEnglishChar(ch, target)
+            }
             InputMode.MYANMAR_DIRECT -> handleDirectMyanmarChar(ch, target)
             InputMode.ENGLISH -> handleEnglishChar(ch, target)
         }
